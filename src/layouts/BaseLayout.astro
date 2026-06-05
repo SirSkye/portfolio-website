@@ -1,0 +1,31 @@
+---
+import ParticleBackground from '../components/ParticleBackground.astro';
+import Navbar from '../components/Navbar.astro';
+---
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Portfolio</title>
+  </head>
+  <body>
+    <ParticleBackground />
+    <Navbar />
+    <main style="position: relative; z-index: 1;">
+      <slot />
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #0a0a0a; /* dark base — canvas sits on top of this */
+    min-height: 100vh;
+  }
+</style>

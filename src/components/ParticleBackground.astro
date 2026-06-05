@@ -1,0 +1,149 @@
+---
+interface Props {
+  particleCount?: number;   // default: 80
+  color?: string;           // default: "#ffffff" — change to match your theme
+  maxDistance?: number;     // default: 140 — px distance to draw lines between particles
+  speed?: number;           // default: 0.5
+  mouseRadius?: number;     // default: 150 — px radius of mouse influence
+}
+
+const {
+  particleCount = 80,
+  color = "#ffffff",
+  maxDistance = 140,
+  speed = 0.5,
+  mouseRadius = 150,
+} = Astro.props;
+---
+
+<canvas id="particle-bg"></canvas>
+
+<style>
+  #particle-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none; /* lets clicks pass through to your content */
+  }
+</style>
+
+<script define:vars={{ particleCount, color, maxDistance, speed, mouseRadius }}>
+  (() => {
+    const canvas = document.getElementById("particle-bg");
+    const ctx = canvas.getContext("2d");
+
+    let W = 0, H = 0;
+    let particles = [];
+    let mouse = { x: -9999, y: -9999 };
+    let raf;
+
+    // ---------- helpers ----------
+    function hex2rgb(hex) {
+      const h = hex.replace("#", "");
+      const r = parseInt(h.substring(0, 2), 16);
+      const g = parseInt(h.substring(2, 4), 16);
+      const b = parseInt(h.substring(4, 6), 16);
+      return `${r},${g},${b}`;
+    }
+    const rgb = hex2rgb(color);
+
+    function resize() {
+      W = canvas.width  = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+
+    // ---------- particle ----------
+    class Particle {
+      constructor() { this.reset(true); }
+
+      reset(initial = false) {
+        this.x  = Math.random() * W;
+        this.y  = initial ? Math.random() * H : (Math.random() > 0.5 ? -5 : H + 5);
+        this.vx = (Math.random() - 0.5) * speed * 2;
+        this.vy = (Math.random() - 0.5) * speed * 2;
+        this.r  = Math.random() * 1.8 + 0.8; // radius 0.8–2.6
+        this.baseAlpha = Math.random() * 0.4 + 0.3;
+        this.alpha = this.baseAlpha;
+      }
+
+      update() {
+        // gentle mouse repulsion
+        const dx = this.x - mouse.x;
+        const dy = this.y - mouse.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < mouseRadius) {
+          const force = (mouseRadius - dist) / mouseRadius * 0.6;
+          this.x += (dx / dist) * force * 2.5;
+          this.y += (dy / dist) * force * 2.5;
+        }
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // wrap around edges
+        if (this.x < -10) this.x = W + 10;
+        if (this.x > W + 10) this.x = -10;
+        if (this.y < -10) this.y = H + 10;
+        if (this.y > H + 10) this.y = -10;
+      }
+
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb},${this.alpha})`;
+        ctx.fill();
+      }
+    }
+
+    // ---------- init ----------
+    function init() {
+      particles = Array.from({ length: particleCount }, () => new Particle());
+    }
+
+    // ---------- draw lines ----------
+    function drawLines() {
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const a = particles[i], b = particles[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < maxDistance) {
+            const alpha = (1 - dist / maxDistance) * 0.35;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = `rgba(${rgb},${alpha})`;
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // ---------- loop ----------
+    function loop() {
+      ctx.clearRect(0, 0, W, H);
+      for (const p of particles) { p.update(); p.draw(); }
+      drawLines();
+      raf = requestAnimationFrame(loop);
+    }
+
+    // ---------- events ----------
+    window.addEventListener("resize", () => { resize(); });
+    window.addEventListener("mousemove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+    window.addEventListener("mouseleave", () => { mouse.x = -9999; mouse.y = -9999; });
+    // touch support
+    window.addEventListener("touchmove", e => {
+      mouse.x = e.touches[0].clientX;
+      mouse.y = e.touches[0].clientY;
+    }, { passive: true });
+    window.addEventListener("touchend", () => { mouse.x = -9999; mouse.y = -9999; });
+
+    // ---------- start ----------
+    resize();
+    init();
+    loop();
+  })();
+</script>
